@@ -245,7 +245,7 @@ export async function assertRealStatusRoute(url, fetchImpl = fetch) {
 /**
  * Answer the page's Mapillary requests from `fixture`, which steps may change
  * mid-run. `configured: undefined` lets the server's real status route answer.
- * @param {{configured?: boolean, tiles: 'ok'|'rejected', tileRequests: number, images: Array<object>, calls: Set<string>, unknown: Array<string>}} fixture
+ * @param {{configured?: boolean, tiles: 'ok'|'rejected', tileRequests: number, images: Array<object>, sequenceError?: string, calls: Set<string>, unknown: Array<string>}} fixture
  */
 export async function serveFixtures(page, fixture) {
   // CDP Fetch on just these URLs: Puppeteer's page-wide interception stalls
@@ -287,6 +287,7 @@ export async function serveFixtures(page, fixture) {
         method,
         url: request.url,
         images: fixture.images,
+        sequenceError: fixture.sequenceError,
       });
       fixture.calls.add(call);
       if (!answer.known) fixture.unknown.push(call);
@@ -1976,6 +1977,62 @@ async function main() {
         assert.equal(street.error, null, `viewer error: ${street.error}`);
         return street;
       };
+
+      if (fixtures)
+        await step(
+          'failed photo and sequence requests open a collapsed panel, including on retry',
+          async () => {
+            const checkError = async (request, expected) => {
+              await clickPanelControl(
+                page,
+                '.panel-collapse-btn[data-collapse-target="street-level-panel"]',
+              );
+              assert.ok(isCollapsed((await panel()).classes));
+              await request();
+              assert.ok(
+                await settle(
+                  page,
+                  (message) => {
+                    const row = document.getElementById('sl-error');
+                    return (
+                      row.getClientRects().length > 0 &&
+                      row.textContent.includes(message)
+                    );
+                  },
+                  expected,
+                ),
+                'the error is visible in the reopened panel',
+              );
+              assert.equal(
+                await page.evaluate(() =>
+                  localStorage.getItem(
+                    'godsEyeView.v6.panelCollapsed.street-level-panel',
+                  ),
+                ),
+                '1',
+              );
+            };
+            fixture.sequenceError = 'Mapillary sequence unavailable';
+            const selectSequence = () =>
+              page.evaluate((id) => {
+                void window.__godsEyeView.dataManager.layers
+                  .get('street-level')
+                  .module.selectSequence(id, 'mapillary');
+              }, PHOTO_SEQUENCE_ID);
+            await checkError(selectSequence, fixture.sequenceError);
+            await checkError(selectSequence, fixture.sequenceError);
+            fixture.sequenceError = undefined;
+            await checkError(
+              () =>
+                page.evaluate(() => {
+                  void window.__godsEyeView.dataManager.layers
+                    .get('street-level')
+                    .module.openNearest({ lat: 45, lon: 2 });
+                }),
+              'No street-level imagery within 50 m',
+            );
+          },
+        );
 
       await park();
       await waitForCoverage(page);

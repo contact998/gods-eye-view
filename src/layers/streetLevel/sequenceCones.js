@@ -253,6 +253,8 @@ export function createSequenceCones({
     const controller = new AbortController();
     state.sequence.abort = controller;
     state.sequence.loading = true;
+    // A retry owns a fresh result, even if the provider fails the same way.
+    state.context.actions.reportError(null);
     notify();
     try {
       const images = await loadImages(sequenceId, {
@@ -262,7 +264,6 @@ export function createSequenceCones({
       remember(sequenceId, images);
       state.sequence.images = images;
       renderCones(images);
-      state.context.actions.reportError(null);
     } catch (error) {
       if (!controller.signal.aborted) {
         // Nothing to show: drop the highlight, so a click asks again.
