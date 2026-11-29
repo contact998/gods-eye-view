@@ -494,6 +494,8 @@ function uiState({
   pano = 'all',
   renderMode = 'letterbox',
   keyRequired = false,
+  streetError = null,
+  coverageError = null,
 } = {}) {
   return {
     enabled,
@@ -515,7 +517,7 @@ function uiState({
         error: null,
       },
     ],
-    coverage: { count: 3, loading: false, hint: '', error: null },
+    coverage: { count: 3, loading: false, hint: '', error: coverageError },
     legend: legend || [
       { key: 'mapillary', label: 'Mapillary', color: '#05cb63' },
       { key: 'selected', label: 'Selected', color: '#00d4ff' },
@@ -529,7 +531,7 @@ function uiState({
       renderMode,
       providerId: open ? 'mapillary' : null,
       imageId: open ? 'img-1' : null,
-      error: null,
+      error: streetError,
     },
     surface: 'draped',
   };
@@ -728,6 +730,45 @@ test('a restored layer does not reopen a panel the user collapsed, and automatic
     assert.deepEqual(calls.collapsed, [[false, { persist: false }]]);
     layer.publish(uiState({ enabled: true, open: true }));
     assert.deepEqual(calls.collapsed.at(-1), [false, { persist: false }]);
+    controls.destroy();
+  }));
+
+test('a new photo or sequence error opens the panel once per attempt and keeps the stored choice', () =>
+  withDom(async (dom) => {
+    const { layer, calls, controls } = stubPanel(dom, uiState());
+    const error = dom.root.querySelector('#sl-error');
+    const message = dom.root.querySelector('#sl-error-text');
+
+    layer.publish(uiState({ coverageError: 'Coverage unavailable' }));
+    assert.equal(error.hidden, false);
+    assert.deepEqual(
+      calls.collapsed,
+      [],
+      'coverage can fail in the background',
+    );
+
+    for (const streetError of [
+      'KartaView did not answer in time',
+      'Sequence images unavailable',
+    ]) {
+      const opened = calls.collapsed.length;
+      layer.publish(uiState({ streetError }));
+      assert.equal(error.hidden, false);
+      assert.equal(message.textContent, streetError);
+      assert.deepEqual(calls.collapsed.slice(opened), [
+        [false, { persist: false }],
+      ]);
+      layer.publish(uiState({ streetError }));
+      assert.equal(calls.collapsed.length, opened + 1, 'same notification');
+      layer.publish(uiState());
+      assert.equal(error.hidden, true);
+      layer.publish(uiState({ streetError }));
+      assert.equal(
+        calls.collapsed.length,
+        opened + 2,
+        'a failed retry opens it',
+      );
+    }
     controls.destroy();
   }));
 

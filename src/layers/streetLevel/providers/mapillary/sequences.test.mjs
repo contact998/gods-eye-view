@@ -106,16 +106,17 @@ test('a failed sequence load leaves no stale cones and can be retried', async ()
   assert.equal(state.sequence.loading, false);
   assert.equal(state.sequence.selectedId, null, 'B is not left highlighted');
   assert.deepEqual(colours.at(-1), ['B', false]);
-  assert.deepEqual(errors, [null, 'Sequence images unavailable']);
+  assert.equal(errors.at(-1), 'Sequence images unavailable');
 
   // Clicking B again asks again.
   sequences.select('B');
+  assert.equal(errors.at(-1), null, 'the retry clears the previous error');
   assert.equal(source.calls.filter((c) => c.sequenceId === 'B').length, 2);
   source.last('B').resolve(records('B'));
   await settle();
   assert.deepEqual(drawn(), ['B-0', 'B-1']);
   assert.equal(state.sequence.selectedId, 'B');
-  assert.equal(errors.at(-1), null, 'the error is cleared once B loads');
+  assert.equal(errors.at(-1), null);
 });
 
 test('a late answer for a superseded sequence neither draws nor is cached', async () => {

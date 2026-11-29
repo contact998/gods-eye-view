@@ -41,6 +41,7 @@ export class StreetLevelControls {
     this._view = null;
     this._wasEnabled = null;
     this._wasStreetOpen = false;
+    this._lastStreetError = null;
     // Until the user first touches the app, an off → on is the saved layer
     // state being restored, not a user switching the layer on.
     this._restoreWindow = true;
@@ -636,11 +637,12 @@ export class StreetLevelControls {
   }
 
   /**
-   * Open the panel on a switch-on or when an image opens. Never persisted:
-   * the stored collapse state stays the user's own choice.
+   * Open the panel on a switch-on or when a photo opens or a photo or
+   * sequence fails to load. Preserve the stored collapse preference.
    */
   _reactToTransitions(view, state) {
     const enabled = view.enabled;
+    let shouldOpen = false;
     if (enabled && this._wasEnabled === false) {
       // A restore must not reopen a panel the user or a share link kept
       // collapsed. Without request origins, the restore window decides.
@@ -650,17 +652,23 @@ export class StreetLevelControls {
           ? this._restoreWindow &&
             (preference === 'stored' || preference === 'share')
           : !this._explicitEnable;
-      if (!restoring) this.setCollapsed(false, { persist: false });
+      shouldOpen = !restoring;
       this._restoreWindow = false;
       this._explicitEnable = this._explicitEnable === null ? null : false;
     }
-    this._wasEnabled = enabled;
     // Other size changes reach the viewer through the ResizeObserver; opening
     // asks for one resize because the element may not have a size yet.
     const open = state.street.open === true;
-    if (open && !this._wasStreetOpen)
-      this.setCollapsed(false, { persist: false });
+    // Photo and sequence failures share street.error. Background coverage
+    // failures can appear in the error line without opening the panel.
+    const error = enabled && view.error ? state.street.error : null;
+    const newError =
+      this._wasEnabled === true && error && error !== this._lastStreetError;
+    shouldOpen ||= (open && !this._wasStreetOpen) || newError;
+    this._wasEnabled = enabled;
     this._wasStreetOpen = open;
+    this._lastStreetError = error;
+    if (shouldOpen) this.setCollapsed(false, { persist: false });
   }
 
   destroy() {

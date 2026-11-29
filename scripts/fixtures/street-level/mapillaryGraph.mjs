@@ -136,10 +136,10 @@ export function describeCall(method, url) {
 /**
  * Answer one Mapillary request. `known` is false for a request no fixture
  * covers, so the gate fails on a new MapillaryJS call instead of missing it.
- * @param {{method: string, url: string, images?: ReturnType<typeof photoImages>}} request
+ * @param {{method: string, url: string, images?: ReturnType<typeof photoImages>, sequenceError?: string}} request
  * @returns {{status: number, contentType?: string, headers?: object, body: string|Buffer, known: boolean}}
  */
-export function answerMapillaryRequest({ method, url, images }) {
+export function answerMapillaryRequest({ method, url, images, sequenceError }) {
   const address = new URL(url);
   const photos = images ?? photoImages();
   const byId = new Map(photos.map((image) => [image.id, image]));
@@ -172,6 +172,11 @@ export function answerMapillaryRequest({ method, url, images }) {
       return { ...json(200, { data }), known: true };
     }
     if (q.has('sequence_ids')) {
+      if (sequenceError)
+        return {
+          ...json(503, { error: { message: sequenceError } }),
+          known: true,
+        };
       const ids = q.get('sequence_ids').split(',');
       const limit = Number(q.get('limit')) || photos.length;
       const data = ids.includes(PHOTO_SEQUENCE_ID)

@@ -3506,8 +3506,10 @@ Fire Perimeters uses capped, timed server reads with stale-on-error caching and 
 
 Street Level is a collapsible right-rail panel (`#street-level-panel`, layer
 token `0`, option owner `street-level`, panel `ui` token `t`) that starts
-collapsed. It opens itself only when the user, voice or a tool switches the
-layer on or a photo opens, never on a restore, and those opens are not stored.
+collapsed. It opens when the user, voice or a tool switches the layer on,
+when a photo opens, or when a photo or sequence fails to load. A failed
+retry shows its error again. Restoring the layer respects the collapsed
+state, and automatic opens preserve the stored preference.
 Like the iD editor's photo overlay, it has one chip per registered provider,
 shared 360°/flat and captured-since filters (relative days, so a link keeps its
 meaning), one viewer host and one on-globe credit per active provider. Each
